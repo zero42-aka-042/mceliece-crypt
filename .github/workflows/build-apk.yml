@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Release APK
 
 on:
   push:
@@ -27,14 +27,45 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
+      - name: Prepare Release Keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/release-keystore.p12"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "KEYSTORE_FILE=$KEYSTORE_PATH" >> $GITHUB_ENV
+            echo "KEYSTORE_PASSWORD=$SECRET_STORE_PASS" >> $GITHUB_ENV
+            echo "KEY_ALIAS=$SECRET_KEY_ALIAS" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=$SECRET_KEY_PASS" >> $GITHUB_ENV
+          else
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias mceliece_release \
+              -storepass changeit123 \
+              -keypass changeit123 \
+              -dname "CN=McElieceCrypt, OU=Security, O=Zero42, L=Unknown, S=Unknown, C=US"
+            echo "KEYSTORE_FILE=$KEYSTORE_PATH" >> $GITHUB_ENV
+            echo "KEYSTORE_PASSWORD=changeit123" >> $GITHUB_ENV
+            echo "KEY_ALIAS=mceliece_release" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=changeit123" >> $GITHUB_ENV
+          fi
+
+      - name: Build Release APK
         run: |
           SETTINGS_FILE=$(find . -maxdepth 3 -name 'settings.gradle.kts' | head -n 1)
           cd "$(dirname "$SETTINGS_FILE")"
-          gradle assembleDebug
+          gradle assembleRelease
 
-      - name: Upload APK artifact
+      - name: Upload Release APK artifact
         uses: actions/upload-artifact@v6
         with:
-          name: McElieceCrypt-debug-apk
-          path: '**/build/outputs/apk/debug/app-debug.apk'
+          name: McElieceCrypt-release-apk
+          path: '**/build/outputs/apk/release/app-release.apk'
