@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -64,17 +64,8 @@ jobs:
           cd "$(dirname "$SETTINGS_FILE")"
           gradle assembleRelease
 
-      - name: Publish Raw APK to Releases
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          APK_PATH=$(find . -path '*/build/outputs/apk/release/app-release.apk' | head -n 1)
-          if [ -z "$APK_PATH" ]; then
-            echo "ERROR: app-release.apk not found"
-            exit 1
-          fi
-          cp "$APK_PATH" McElieceCrypt-release.apk
-          gh release delete latest --cleanup-tag --yes 2>/dev/null || true
-          gh release create latest McElieceCrypt-release.apk \
-            --title "McEliece Crypt (Latest Release APK)" \
-            --notes "Signed release build (${{ github.sha }})"
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: McElieceCrypt-release-apk
+          path: '**/build/outputs/apk/release/app-release.apk'
