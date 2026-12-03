@@ -34,7 +34,7 @@ jobs:
           gradle assembleDebug
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: McElieceCrypt-debug-apk
           path: '**/build/outputs/apk/debug/app-debug.apk'
