@@ -83,7 +83,7 @@ This repository includes a pre-configured workflow at `.github/workflows/build-a
 ## 📁 Project Structure
 
 ```text
-app/src/main/java/com/example/mceliececrypt/
+app/src/main/java/org.zero42.mceliece_crypt/
 ├── crypto/
 │   ├── McElieceVariant.kt       # Enum of all 10 Classic McEliece parameter sets
 │   └── McElieceCryptoEngine.kt  # Key generation, KEM + AES-256-GCM, JSON serialization
