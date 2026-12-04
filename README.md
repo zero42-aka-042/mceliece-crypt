@@ -47,8 +47,11 @@ Because Classic McEliece is a **Key Encapsulation Mechanism (KEM)**, this applic
 ### Encrypted JSON Output (Text & `.enc` Files)
 ```json
 {
-    "algorithm": "8192128",
-    "ciphertext": "<Base64-encoded hybrid payload>"
+    "algorithm": "8192128f",
+    "ciphertext": "BASE64_ENCAPSULATED_PAYLOAD...",
+    "cipher_sha256": "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3...",
+    "cipher_sha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+    "encrypt_date": "2026-12-04T06:55:12.345Z"
 }
 ```
 
