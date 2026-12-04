@@ -15,7 +15,7 @@ import java.io.IOException
 class KeyStorageManager(private val context: Context) {
 
     private val prefs by lazy {
-        context.getSharedPreferences("mceliece_json_settings", Context.MODE_PRIVATE)
+        context.getSharedPreferences("mceliece_app_settings", Context.MODE_PRIVATE)
     }
 
     private val keysDir: File
@@ -26,6 +26,18 @@ class KeyStorageManager(private val context: Context) {
 
     private fun secretKeyFile(variant: McElieceVariant) =
         File(keysDir, "secret-mceliece-${variant.id}.bin")
+
+    fun isDarkTheme(): Boolean = prefs.getBoolean("dark_theme", true)
+
+    fun saveDarkTheme(enabled: Boolean) {
+        prefs.edit().putBoolean("dark_theme", enabled).apply()
+    }
+
+    fun isRequireHash(): Boolean = prefs.getBoolean("require_hash", false)
+
+    fun saveRequireHash(required: Boolean) {
+        prefs.edit().putBoolean("require_hash", required).apply()
+    }
 
     fun getJsonOutputOptions(): JsonOutputOptions = JsonOutputOptions(
         includeCipherSha256 = prefs.getBoolean("include_cipher_sha256", true),
