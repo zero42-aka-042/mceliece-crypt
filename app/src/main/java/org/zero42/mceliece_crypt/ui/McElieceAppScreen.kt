@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.zero42.mceliece_crypt.crypto.JsonOutputOptions
 import org.zero42.mceliece_crypt.crypto.McElieceVariant
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,6 +114,13 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
                 onSelect = { viewModel.selectVariant(it) }
             )
 
+            Spacer(modifier = Modifier.height(6.dp))
+
+            JsonOutputSettingsCard(
+                options = state.jsonOptions,
+                onOptionsChanged = { viewModel.updateJsonOptions(it) }
+            )
+
             Spacer(modifier = Modifier.height(8.dp))
 
             when (selectedTab) {
@@ -119,6 +129,125 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
                 2 -> KeyManagerTab(state = state, viewModel = viewModel)
             }
         }
+    }
+}
+
+@Composable
+fun JsonOutputSettingsCard(
+    options: JsonOutputOptions,
+    onOptionsChanged: (JsonOutputOptions) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    val activeBadges = buildList {
+        if (options.includeCipherSha256) add("cipher_sha256")
+        if (options.includeCipherSha1) add("cipher_sha1")
+        if (options.includeEncryptDate) add("encrypt_date")
+    }.ifEmpty { listOf("minimal JSON") }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "JSON Output Settings",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = activeBadges.joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = "Expand JSON settings"
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    HorizontalDivider()
+                    JsonOptionSwitchRow(
+                        title = "cipher_sha256",
+                        subtitle = "Include SHA-256 hash of ciphertext",
+                        checked = options.includeCipherSha256,
+                        onCheckedChange = {
+                            onOptionsChanged(options.copy(includeCipherSha256 = it))
+                        }
+                    )
+                    JsonOptionSwitchRow(
+                        title = "cipher_sha1",
+                        subtitle = "Include SHA-1 hash of ciphertext",
+                        checked = options.includeCipherSha1,
+                        onCheckedChange = {
+                            onOptionsChanged(options.copy(includeCipherSha1 = it))
+                        }
+                    )
+                    JsonOptionSwitchRow(
+                        title = "encrypt_date",
+                        subtitle = "Include exact UTC timestamp (ISO-8601)",
+                        checked = options.includeEncryptDate,
+                        onCheckedChange = {
+                            onOptionsChanged(options.copy(includeEncryptDate = it))
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JsonOptionSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }
 
@@ -208,7 +337,7 @@ fun TextCryptoTab(state: McElieceUiState, viewModel: MainViewModel) {
         OutlinedTextField(
             value = state.jsonTextOutput,
             onValueChange = { viewModel.updateJsonText(it) },
-            label = { Text("JSON Output (algorithm + base64 ciphertext)") },
+            label = { Text("JSON Output") },
             textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace),
             modifier = Modifier
                 .fillMaxWidth()
