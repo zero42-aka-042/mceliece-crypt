@@ -131,7 +131,6 @@ object McElieceCryptoEngine {
             )
         }
 
-        // 1. Проверка cipher_sha256 при наличии
         if (hasSha256) {
             val expectedSha256 = json.getString("cipher_sha256").trim()
             val actualSha256 = computeHashHex("SHA-256", base64Payload)
@@ -143,7 +142,6 @@ object McElieceCryptoEngine {
             verifiedChecks.add("SHA-256 OK")
         }
 
-        // 2. Проверка cipher_sha1 при наличии
         if (hasSha1) {
             val expectedSha1 = json.getString("cipher_sha1").trim()
             val actualSha1 = computeHashHex("SHA-1", base64Payload)
@@ -155,7 +153,6 @@ object McElieceCryptoEngine {
             verifiedChecks.add("SHA-1 OK")
         }
 
-        // 3. Проверка и парсинг encrypt_date (UTC) при наличии
         if (json.has("encrypt_date") && !json.isNull("encrypt_date")) {
             val rawDate = json.getString("encrypt_date").trim()
             val parsedInstant = try {
