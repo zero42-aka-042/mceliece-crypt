@@ -5,9 +5,6 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import org.zero42.mceliece_crypt.crypto.McElieceCryptoEngine
-import org.zero42.mceliece_crypt.crypto.McElieceVariant
-import org.zero42.mceliece_crypt.storage.KeyStorageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.zero42.mceliece_crypt.crypto.JsonOutputOptions
+import org.zero42.mceliece_crypt.crypto.McElieceCryptoEngine
+import org.zero42.mceliece_crypt.crypto.McElieceVariant
+import org.zero42.mceliece_crypt.storage.KeyStorageManager
 
 data class VariantKeyStatus(
     val variant: McElieceVariant,
@@ -27,6 +28,7 @@ data class VariantKeyStatus(
 data class McElieceUiState(
     val isDarkTheme: Boolean = true,
     val selectedVariant: McElieceVariant = McElieceVariant.MCELIECE_8192128F,
+    val jsonOptions: JsonOutputOptions = JsonOutputOptions(),
     val keyStatuses: List<VariantKeyStatus> = emptyList(),
     val isBusy: Boolean = false,
     val progressMessage: String? = null,
@@ -42,7 +44,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val storage = KeyStorageManager(application.applicationContext)
 
-    private val _uiState = MutableStateFlow(McElieceUiState())
+    private val _uiState = MutableStateFlow(
+        McElieceUiState(jsonOptions = storage.getJsonOutputOptions())
+    )
     val uiState: StateFlow<McElieceUiState> = _uiState.asStateFlow()
 
     init {
@@ -54,6 +58,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleTheme() {
         _uiState.update { it.copy(isDarkTheme = !it.isDarkTheme) }
+    }
+
+    fun updateJsonOptions(updated: JsonOutputOptions) {
+        storage.saveJsonOutputOptions(updated)
+        _uiState.update { it.copy(jsonOptions = updated) }
     }
 
     fun selectVariant(variant: McElieceVariant) {
@@ -180,6 +189,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val variant = _uiState.value.selectedVariant
+        val options = _uiState.value.jsonOptions
         viewModelScope.launch {
             setBusy(true, "Encrypting text (${variant.id})...")
             try {
@@ -189,7 +199,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     McElieceCryptoEngine.encryptToJson(
                         variant = variant,
                         publicKeyBytes = pubKey,
-                        plaintext = text.toByteArray(Charsets.UTF_8)
+                        plaintext = text.toByteArray(Charsets.UTF_8),
+                        options = options
                     )
                 }
                 _uiState.update { it.copy(jsonTextOutput = jsonResult) }
@@ -209,9 +220,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
-            setBusy(true, "Decrypting text...")
+            setBusy(true, "Decrypting & verifying text...")
             try {
-                val (usedVariant, plainBytes) = withContext(Dispatchers.Default) {
+                val result = withContext(Dispatchers.Default) {
                     McElieceCryptoEngine.decryptFromJson(jsonInput) { variant ->
                         storage.getSecretKey(variant)
                             ?: throw IllegalStateException("Secret key for algorithm ${variant.id} is missing")
@@ -219,13 +230,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _uiState.update {
                     it.copy(
-                        selectedVariant = usedVariant,
-                        plainTextInput = plainBytes.toString(Charsets.UTF_8)
+                        selectedVariant = result.variant,
+                        plainTextInput = result.plaintext.toString(Charsets.UTF_8)
                     )
                 }
-                showMessage("Text decrypted (${usedVariant.id})", isError = false)
+                val suffix = if (result.verifiedChecks.isNotEmpty()) {
+                    "\nVerified: ${result.verifiedChecks.joinToString(" • ")}"
+                } else {
+                    ""
+                }
+                showMessage("Text decrypted (${result.variant.id})$suffix", isError = false)
             } catch (e: Exception) {
-                showMessage("Decryption error: ${e.message}", isError = true)
+                showMessage("Decryption / verification error: ${e.message}", isError = true)
             } finally {
                 setBusy(false, null)
             }
@@ -246,6 +262,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun encryptSelectedFileToUri(destinationUri: Uri) {
         val sourceUri = _uiState.value.selectedSourceFileUri ?: return
         val variant = _uiState.value.selectedVariant
+        val options = _uiState.value.jsonOptions
 
         viewModelScope.launch {
             setBusy(true, "Encrypting file (${variant.id})...")
@@ -257,7 +274,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val fileBytes = resolver.openInputStream(sourceUri)?.use { it.readBytes() }
                         ?: throw IllegalStateException("Failed to read source file")
 
-                    val jsonOutput = McElieceCryptoEngine.encryptToJson(variant, pubKey, fileBytes)
+                    val jsonOutput = McElieceCryptoEngine.encryptToJson(
+                        variant = variant,
+                        publicKeyBytes = pubKey,
+                        plaintext = fileBytes,
+                        options = options
+                    )
 
                     resolver.openOutputStream(destinationUri, "wt")?.use { out ->
                         out.write(jsonOutput.toByteArray(Charsets.UTF_8))
@@ -276,28 +298,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val sourceUri = _uiState.value.selectedSourceFileUri ?: return
 
         viewModelScope.launch {
-            setBusy(true, "Decrypting file...")
+            setBusy(true, "Decrypting & verifying file...")
             try {
-                val usedVariant = withContext(Dispatchers.IO) {
+                val result = withContext(Dispatchers.IO) {
                     val resolver = getApplication<Application>().contentResolver
                     val jsonContent = resolver.openInputStream(sourceUri)?.use {
                         it.bufferedReader(Charsets.UTF_8).readText()
                     } ?: throw IllegalStateException("Failed to read .enc file")
 
-                    val (variant, plainBytes) = McElieceCryptoEngine.decryptFromJson(jsonContent) { v ->
+                    val decryptResult = McElieceCryptoEngine.decryptFromJson(jsonContent) { v ->
                         storage.getSecretKey(v)
                             ?: throw IllegalStateException("Secret key for algorithm ${v.id} not found")
                     }
 
                     resolver.openOutputStream(destinationUri, "wt")?.use { out ->
-                        out.write(plainBytes)
+                        out.write(decryptResult.plaintext)
                     } ?: throw IllegalStateException("Failed to save decrypted file")
 
-                    variant
+                    decryptResult
                 }
-                showMessage("File decrypted successfully (${usedVariant.id})", isError = false)
+                val suffix = if (result.verifiedChecks.isNotEmpty()) {
+                    "\nVerified: ${result.verifiedChecks.joinToString(" • ")}"
+                } else {
+                    ""
+                }
+                showMessage("File decrypted (${result.variant.id})$suffix", isError = false)
             } catch (e: Exception) {
-                showMessage("File decryption error: ${e.message}", isError = true)
+                showMessage("File decryption / verification error: ${e.message}", isError = true)
             } finally {
                 setBusy(false, null)
             }
