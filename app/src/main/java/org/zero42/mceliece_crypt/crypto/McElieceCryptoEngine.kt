@@ -109,6 +109,7 @@ object McElieceCryptoEngine {
 
     fun decryptFromJson(
         jsonString: String,
+        requireHash: Boolean = false,
         secretKeyProvider: (McElieceVariant) -> ByteArray
     ): DecryptResult {
         val json = JSONObject(jsonString)
@@ -119,8 +120,19 @@ object McElieceCryptoEngine {
         val base64Payload = json.getString("ciphertext").trim()
         val verifiedChecks = mutableListOf<String>()
 
-        // 1. Проверка cipher_sha256 при его наличии
-        if (json.has("cipher_sha256") && !json.isNull("cipher_sha256")) {
+        val hasSha256 = json.has("cipher_sha256") && !json.isNull("cipher_sha256") &&
+            json.getString("cipher_sha256").isNotBlank()
+        val hasSha1 = json.has("cipher_sha1") && !json.isNull("cipher_sha1") &&
+            json.getString("cipher_sha1").isNotBlank()
+
+        if (requireHash && !hasSha256 && !hasSha1) {
+            throw SecurityException(
+                "Hash verification required: JSON contains neither cipher_sha256 nor cipher_sha1"
+            )
+        }
+
+        // 1. Проверка cipher_sha256 при наличии
+        if (hasSha256) {
             val expectedSha256 = json.getString("cipher_sha256").trim()
             val actualSha256 = computeHashHex("SHA-256", base64Payload)
             if (!expectedSha256.equals(actualSha256, ignoreCase = true)) {
@@ -131,8 +143,8 @@ object McElieceCryptoEngine {
             verifiedChecks.add("SHA-256 OK")
         }
 
-        // 2. Проверка cipher_sha1 при его наличии
-        if (json.has("cipher_sha1") && !json.isNull("cipher_sha1")) {
+        // 2. Проверка cipher_sha1 при наличии
+        if (hasSha1) {
             val expectedSha1 = json.getString("cipher_sha1").trim()
             val actualSha1 = computeHashHex("SHA-1", base64Payload)
             if (!expectedSha1.equals(actualSha1, ignoreCase = true)) {
@@ -143,7 +155,7 @@ object McElieceCryptoEngine {
             verifiedChecks.add("SHA-1 OK")
         }
 
-        // 3. Проверка и парсинг encrypt_date (UTC) при его наличии
+        // 3. Проверка и парсинг encrypt_date (UTC) при наличии
         if (json.has("encrypt_date") && !json.isNull("encrypt_date")) {
             val rawDate = json.getString("encrypt_date").trim()
             val parsedInstant = try {
