@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,7 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.zero42.mceliece_crypt.crypto.JsonOutputOptions
 import org.zero42.mceliece_crypt.crypto.McElieceVariant
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,15 +32,7 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Classic McEliece PQC") },
-                actions = {
-                    IconButton(onClick = { viewModel.toggleTheme() }) {
-                        Icon(
-                            imageVector = if (state.isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = "Toggle theme"
-                        )
-                    }
-                }
+                title = { Text("Classic McEliece PQC") }
             )
         },
         bottomBar = {
@@ -64,6 +54,12 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
                     onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Default.Key, contentDescription = null) },
                     label = { Text("Keys") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text("Settings") }
                 )
             }
         }
@@ -109,118 +105,139 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
                 }
             }
 
-            VariantDropdownSelector(
-                selected = state.selectedVariant,
-                onSelect = { viewModel.selectVariant(it) }
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            JsonOutputSettingsCard(
-                options = state.jsonOptions,
-                onOptionsChanged = { viewModel.updateJsonOptions(it) }
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
+            if (selectedTab != 3) {
+                VariantDropdownSelector(
+                    selected = state.selectedVariant,
+                    onSelect = { viewModel.selectVariant(it) }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
             when (selectedTab) {
                 0 -> TextCryptoTab(state = state, viewModel = viewModel)
                 1 -> FileCryptoTab(state = state, viewModel = viewModel)
                 2 -> KeyManagerTab(state = state, viewModel = viewModel)
+                3 -> SettingsTab(state = state, viewModel = viewModel)
             }
         }
     }
 }
 
 @Composable
-fun JsonOutputSettingsCard(
-    options: JsonOutputOptions,
-    onOptionsChanged: (JsonOutputOptions) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    val activeBadges = buildList {
-        if (options.includeCipherSha256) add("cipher_sha256")
-        if (options.includeCipherSha1) add("cipher_sha1")
-        if (options.includeEncryptDate) add("encrypt_date")
-    }.ifEmpty { listOf("minimal JSON") }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+fun SettingsTab(state: McElieceUiState, viewModel: MainViewModel) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // 1. Настройки темы
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "JSON Output Settings",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = activeBadges.joinToString(" • "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = "Expand JSON settings"
+                Text(
+                    text = "Appearance",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    title = "Dark Theme",
+                    subtitle = "Use dark Material 3 color scheme",
+                    checked = state.isDarkTheme,
+                    onCheckedChange = { viewModel.setDarkTheme(it) }
                 )
             }
+        }
 
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    HorizontalDivider()
-                    JsonOptionSwitchRow(
-                        title = "cipher_sha256",
-                        subtitle = "Include SHA-256 hash of ciphertext",
-                        checked = options.includeCipherSha256,
-                        onCheckedChange = {
-                            onOptionsChanged(options.copy(includeCipherSha256 = it))
-                        }
-                    )
-                    JsonOptionSwitchRow(
-                        title = "cipher_sha1",
-                        subtitle = "Include SHA-1 hash of ciphertext",
-                        checked = options.includeCipherSha1,
-                        onCheckedChange = {
-                            onOptionsChanged(options.copy(includeCipherSha1 = it))
-                        }
-                    )
-                    JsonOptionSwitchRow(
-                        title = "encrypt_date",
-                        subtitle = "Include exact UTC timestamp (ISO-8601)",
-                        checked = options.includeEncryptDate,
-                        onCheckedChange = {
-                            onOptionsChanged(options.copy(includeEncryptDate = it))
-                        }
-                    )
-                }
+        // 2. Политика проверки целостности при расшифровке
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Decryption Security",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    title = "Require Hash",
+                    subtitle = "Reject decryption if JSON lacks cipher_sha256 or cipher_sha1",
+                    checked = state.requireHash,
+                    onCheckedChange = { viewModel.setRequireHash(it) }
+                )
+            }
+        }
+
+        // 3. Настройки генерации выходного JSON
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "JSON Output Generation",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                HorizontalDivider()
+                SettingsSwitchRow(
+                    title = "cipher_sha256",
+                    subtitle = "Include SHA-256 hash of ciphertext",
+                    monospaceTitle = true,
+                    checked = state.jsonOptions.includeCipherSha256,
+                    onCheckedChange = {
+                        viewModel.updateJsonOptions(
+                            state.jsonOptions.copy(includeCipherSha256 = it)
+                        )
+                    }
+                )
+                SettingsSwitchRow(
+                    title = "cipher_sha1",
+                    subtitle = "Include SHA-1 hash of ciphertext",
+                    monospaceTitle = true,
+                    checked = state.jsonOptions.includeCipherSha1,
+                    onCheckedChange = {
+                        viewModel.updateJsonOptions(
+                            state.jsonOptions.copy(includeCipherSha1 = it)
+                        )
+                    }
+                )
+                SettingsSwitchRow(
+                    title = "encrypt_date",
+                    subtitle = "Include exact UTC timestamp (ISO-8601)",
+                    monospaceTitle = true,
+                    checked = state.jsonOptions.includeEncryptDate,
+                    onCheckedChange = {
+                        viewModel.updateJsonOptions(
+                            state.jsonOptions.copy(includeEncryptDate = it)
+                        )
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun JsonOptionSwitchRow(
+private fun SettingsSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
+    monospaceTitle: Boolean = false,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -231,11 +248,15 @@ private fun JsonOptionSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        ) {
             Text(
                 text = title,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = if (monospaceTitle) FontFamily.Monospace else FontFamily.Default,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium
             )
             Text(
