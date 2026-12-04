@@ -80,25 +80,6 @@ This repository includes a pre-configured workflow at `.github/workflows/build-a
 
 ---
 
-## 📁 Project Structure
-
-```text
-app/src/main/java/org/zero42/mceliece_crypt/
-├── crypto/
-│   ├── McElieceVariant.kt       # Enum of all 10 Classic McEliece parameter sets
-│   └── McElieceCryptoEngine.kt  # Key generation, KEM + AES-256-GCM, JSON serialization
-├── storage/
-│   └── KeyStorageManager.kt     # Internal key storage + SAF directory export & file import
-├── ui/
-│   ├── MainViewModel.kt         # StateFlow management & background coroutine tasks
-│   ├── McElieceAppScreen.kt     # Compose UI (Text, Files, and Keys tabs)
-│   └── theme/
-│       └── Theme.kt             # Material 3 Dark & Light color schemes
-└── MainActivity.kt              # Edge-to-edge activity entry point
-```
-
----
-
 ## ⚠️ Memory Note
 
 Classic McEliece features large public keys (up to **~1.35 MB** for `8192128` / `8192128f`). `android:largeHeap="true"` is enabled in `AndroidManifest.xml` to ensure smooth batch key generation and large file processing on mobile devices.
