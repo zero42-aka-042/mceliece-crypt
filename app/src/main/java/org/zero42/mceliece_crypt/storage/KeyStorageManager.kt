@@ -4,14 +4,19 @@ import android.content.Context
 import android.net.Uri
 import android.util.Base64
 import androidx.documentfile.provider.DocumentFile
-import org.zero42.mceliece_crypt.crypto.McElieceKeyPairBytes
-import org.zero42.mceliece_crypt.crypto.McElieceVariant
 import org.bouncycastle.pqc.crypto.cmce.CMCEPrivateKeyParameters
 import org.bouncycastle.pqc.crypto.cmce.CMCEPublicKeyParameters
+import org.zero42.mceliece_crypt.crypto.JsonOutputOptions
+import org.zero42.mceliece_crypt.crypto.McElieceKeyPairBytes
+import org.zero42.mceliece_crypt.crypto.McElieceVariant
 import java.io.File
 import java.io.IOException
 
 class KeyStorageManager(private val context: Context) {
+
+    private val prefs by lazy {
+        context.getSharedPreferences("mceliece_json_settings", Context.MODE_PRIVATE)
+    }
 
     private val keysDir: File
         get() = File(context.filesDir, "mceliece_keys").apply { mkdirs() }
@@ -21,6 +26,20 @@ class KeyStorageManager(private val context: Context) {
 
     private fun secretKeyFile(variant: McElieceVariant) =
         File(keysDir, "secret-mceliece-${variant.id}.bin")
+
+    fun getJsonOutputOptions(): JsonOutputOptions = JsonOutputOptions(
+        includeCipherSha256 = prefs.getBoolean("include_cipher_sha256", true),
+        includeCipherSha1 = prefs.getBoolean("include_cipher_sha1", true),
+        includeEncryptDate = prefs.getBoolean("include_encrypt_date", true)
+    )
+
+    fun saveJsonOutputOptions(options: JsonOutputOptions) {
+        prefs.edit()
+            .putBoolean("include_cipher_sha256", options.includeCipherSha256)
+            .putBoolean("include_cipher_sha1", options.includeCipherSha1)
+            .putBoolean("include_encrypt_date", options.includeEncryptDate)
+            .apply()
+    }
 
     fun hasKeyPair(variant: McElieceVariant): Boolean =
         publicKeyFile(variant).exists() && secretKeyFile(variant).exists()
