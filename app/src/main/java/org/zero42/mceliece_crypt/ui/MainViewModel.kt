@@ -27,6 +27,7 @@ data class VariantKeyStatus(
 
 data class McElieceUiState(
     val isDarkTheme: Boolean = true,
+    val requireHash: Boolean = false,
     val selectedVariant: McElieceVariant = McElieceVariant.MCELIECE_8192128F,
     val jsonOptions: JsonOutputOptions = JsonOutputOptions(),
     val keyStatuses: List<VariantKeyStatus> = emptyList(),
@@ -45,7 +46,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val storage = KeyStorageManager(application.applicationContext)
 
     private val _uiState = MutableStateFlow(
-        McElieceUiState(jsonOptions = storage.getJsonOutputOptions())
+        McElieceUiState(
+            isDarkTheme = storage.isDarkTheme(),
+            requireHash = storage.isRequireHash(),
+            jsonOptions = storage.getJsonOutputOptions()
+        )
     )
     val uiState: StateFlow<McElieceUiState> = _uiState.asStateFlow()
 
@@ -56,8 +61,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleTheme() {
-        _uiState.update { it.copy(isDarkTheme = !it.isDarkTheme) }
+    fun setDarkTheme(enabled: Boolean) {
+        storage.saveDarkTheme(enabled)
+        _uiState.update { it.copy(isDarkTheme = enabled) }
+    }
+
+    fun setRequireHash(required: Boolean) {
+        storage.saveRequireHash(required)
+        _uiState.update { it.copy(requireHash = required) }
     }
 
     fun updateJsonOptions(updated: JsonOutputOptions) {
@@ -219,11 +230,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             showMessage("Paste JSON ciphertext first", isError = true)
             return
         }
+        val requireHash = _uiState.value.requireHash
         viewModelScope.launch {
             setBusy(true, "Decrypting & verifying text...")
             try {
                 val result = withContext(Dispatchers.Default) {
-                    McElieceCryptoEngine.decryptFromJson(jsonInput) { variant ->
+                    McElieceCryptoEngine.decryptFromJson(
+                        jsonString = jsonInput,
+                        requireHash = requireHash
+                    ) { variant ->
                         storage.getSecretKey(variant)
                             ?: throw IllegalStateException("Secret key for algorithm ${variant.id} is missing")
                     }
@@ -296,6 +311,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun decryptSelectedFileToUri(destinationUri: Uri) {
         val sourceUri = _uiState.value.selectedSourceFileUri ?: return
+        val requireHash = _uiState.value.requireHash
 
         viewModelScope.launch {
             setBusy(true, "Decrypting & verifying file...")
@@ -306,7 +322,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.bufferedReader(Charsets.UTF_8).readText()
                     } ?: throw IllegalStateException("Failed to read .enc file")
 
-                    val decryptResult = McElieceCryptoEngine.decryptFromJson(jsonContent) { v ->
+                    val decryptResult = McElieceCryptoEngine.decryptFromJson(
+                        jsonString = jsonContent,
+                        requireHash = requireHash
+                    ) { v ->
                         storage.getSecretKey(v)
                             ?: throw IllegalStateException("Secret key for algorithm ${v.id} not found")
                     }
