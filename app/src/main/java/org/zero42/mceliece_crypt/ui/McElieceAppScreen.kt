@@ -3,20 +3,31 @@ package org.zero42.mceliece_crypt.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +38,7 @@ import org.zero42.mceliece_crypt.crypto.McElieceVariant
 @Composable
 fun McElieceAppScreen(viewModel: MainViewModel) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Scaffold(
@@ -81,6 +93,24 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
                 }
             }
 
+            // Плашка в потоке интерфейса: при закрытии плавно схлопывается, и интерфейс сдвигается вверх
+            AnimatedVisibility(
+                visible = state.showOpennessBanner,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                KeepAndroidOpenBanner(
+                    onOpenLink = {
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://keepandroidopen.org/")
+                        )
+                        runCatching { context.startActivity(intent) }
+                    },
+                    onDismiss = { viewModel.dismissOpennessBanner() }
+                )
+            }
+
             state.statusBanner?.let { banner ->
                 Card(
                     colors = CardDefaults.cardColors(
@@ -91,7 +121,7 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp)
+                        .padding(bottom = 8.dp)
                 ) {
                     Text(
                         text = banner,
@@ -124,6 +154,55 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
 }
 
 @Composable
+fun KeepAndroidOpenBanner(
+    onOpenLink: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val bannerBg = Color(0xFF7D1D1D)
+    val bannerFg = Color(0xFFFEE2E2)
+    val shape = RoundedCornerShape(16.dp)
+
+    Surface(
+        color = bannerBg,
+        contentColor = bannerFg,
+        shape = shape,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .clip(shape)
+            .clickable(onClick = onOpenLink)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.NewReleases,
+                contentDescription = null,
+                tint = bannerFg,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "Android's openness and F-Droid are threatened by Google. We need your help:\nhttps://keepandroidopen.org/",
+                style = MaterialTheme.typography.bodyMedium,
+                color = bannerFg,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Dismiss",
+                    tint = bannerFg
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun SettingsTab(state: McElieceUiState, viewModel: MainViewModel) {
     Column(
         modifier = Modifier
@@ -131,7 +210,6 @@ fun SettingsTab(state: McElieceUiState, viewModel: MainViewModel) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Настройки темы
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -155,7 +233,6 @@ fun SettingsTab(state: McElieceUiState, viewModel: MainViewModel) {
             }
         }
 
-        // 2. Политика проверки целостности при расшифровке
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -179,7 +256,6 @@ fun SettingsTab(state: McElieceUiState, viewModel: MainViewModel) {
             }
         }
 
-        // 3. Настройки генерации выходного JSON
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
