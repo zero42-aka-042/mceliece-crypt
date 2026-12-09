@@ -39,6 +39,13 @@ class KeyStorageManager(private val context: Context) {
         prefs.edit().putBoolean("require_hash", required).apply()
     }
 
+    fun isOpennessBannerDismissed(): Boolean =
+        prefs.getBoolean("openness_banner_dismissed", false)
+
+    fun dismissOpennessBanner() {
+        prefs.edit().putBoolean("openness_banner_dismissed", true).apply()
+    }
+
     fun getJsonOutputOptions(): JsonOutputOptions = JsonOutputOptions(
         includeCipherSha256 = prefs.getBoolean("include_cipher_sha256", true),
         includeCipherSha1 = prefs.getBoolean("include_cipher_sha1", true),
