@@ -40,7 +40,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            McElieceCryptTheme(darkTheme = state.isDarkTheme) {
+            McElieceCryptTheme(
+                darkTheme = state.isDarkTheme,
+                dynamicColor = state.isDynamicColor
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
