@@ -28,6 +28,7 @@ data class VariantKeyStatus(
 data class McElieceUiState(
     val isDarkTheme: Boolean = true,
     val requireHash: Boolean = false,
+    val showOpennessBanner: Boolean = true,
     val selectedVariant: McElieceVariant = McElieceVariant.MCELIECE_8192128F,
     val jsonOptions: JsonOutputOptions = JsonOutputOptions(),
     val keyStatuses: List<VariantKeyStatus> = emptyList(),
@@ -49,6 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         McElieceUiState(
             isDarkTheme = storage.isDarkTheme(),
             requireHash = storage.isRequireHash(),
+            showOpennessBanner = !storage.isOpennessBannerDismissed(),
             jsonOptions = storage.getJsonOutputOptions()
         )
     )
@@ -59,6 +61,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!storage.hasKeyPair(_uiState.value.selectedVariant)) {
             regenerateSingleKey(_uiState.value.selectedVariant)
         }
+    }
+
+    fun dismissOpennessBanner() {
+        storage.dismissOpennessBanner()
+        _uiState.update { it.copy(showOpennessBanner = false) }
     }
 
     fun setDarkTheme(enabled: Boolean) {
