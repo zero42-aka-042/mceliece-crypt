@@ -27,6 +27,7 @@ data class VariantKeyStatus(
 
 data class McElieceUiState(
     val isDarkTheme: Boolean = true,
+    val isDynamicColor: Boolean = true,
     val requireHash: Boolean = false,
     val showOpennessBanner: Boolean = true,
     val selectedVariant: McElieceVariant = McElieceVariant.MCELIECE_8192128F,
@@ -49,6 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(
         McElieceUiState(
             isDarkTheme = storage.isDarkTheme(),
+            isDynamicColor = storage.isDynamicColor(),
             requireHash = storage.isRequireHash(),
             showOpennessBanner = !storage.isOpennessBannerDismissed(),
             jsonOptions = storage.getJsonOutputOptions()
@@ -71,6 +73,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setDarkTheme(enabled: Boolean) {
         storage.saveDarkTheme(enabled)
         _uiState.update { it.copy(isDarkTheme = enabled) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        storage.saveDynamicColor(enabled)
+        _uiState.update { it.copy(isDynamicColor = enabled) }
     }
 
     fun setRequireHash(required: Boolean) {
