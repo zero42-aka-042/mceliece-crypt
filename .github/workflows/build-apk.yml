@@ -42,20 +42,8 @@ jobs:
             echo "KEY_ALIAS=$SECRET_KEY_ALIAS" >> $GITHUB_ENV
             echo "KEY_PASSWORD=$SECRET_KEY_PASS" >> $GITHUB_ENV
           else
-            keytool -genkeypair -v \
-              -keystore "$KEYSTORE_PATH" \
-              -storetype PKCS12 \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -alias mceliece_release \
-              -storepass changeit123 \
-              -keypass changeit123 \
-              -dname "CN=McElieceCrypt, OU=Security, O=Zero42, L=Unknown, S=Unknown, C=US"
-            echo "KEYSTORE_FILE=$KEYSTORE_PATH" >> $GITHUB_ENV
-            echo "KEYSTORE_PASSWORD=changeit123" >> $GITHUB_ENV
-            echo "KEY_ALIAS=mceliece_release" >> $GITHUB_ENV
-            echo "KEY_PASSWORD=changeit123" >> $GITHUB_ENV
+            echo "key not found!"
+            exit 1
           fi
 
       - name: Build Release APK
