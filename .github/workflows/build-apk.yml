@@ -118,15 +118,18 @@ jobs:
           VT_URL="${{ steps.vt_scan.outputs.vt_url }}"
           VT_SUMMARY="${{ steps.vt_scan.outputs.vt_summary }}"
 
+          BUILD_TS=$(date -u +%s)
+          TAG_NAME="ci-$(date -u -d "@$BUILD_TS" +'%Y%m%d-%H%M%S')"
+          RELEASE_TITLE="CI ($(date -u -d "@$BUILD_TS" +'%Y-%m-%d %H:%M UTC'))"
+
           cp "$APK_PATH" McElieceCrypt-release.apk
 
           printf "### Security & Verification\n- **VirusTotal Scan:** [%s](%s)\n- **SHA-256:** \`%s\`\n- **Commit:** \`%s\`\n" \
             "$VT_SUMMARY" "$VT_URL" "$APK_SHA256" "${{ github.sha }}" > release_notes.md
 
-          gh release delete prerelease --cleanup-tag --yes 2>/dev/null || true
-          gh release create prerelease McElieceCrypt-release.apk \
+          gh release create "$TAG_NAME" McElieceCrypt-release.apk \
             --prerelease \
-            --title "McEliece Crypt (Pre-release APK)" \
+            --title "$RELEASE_TITLE" \
             --notes-file release_notes.md
 
       - name: Upload Release APK artifact
