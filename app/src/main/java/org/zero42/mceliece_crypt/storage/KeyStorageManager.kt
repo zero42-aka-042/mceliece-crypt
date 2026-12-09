@@ -33,6 +33,12 @@ class KeyStorageManager(private val context: Context) {
         prefs.edit().putBoolean("dark_theme", enabled).apply()
     }
 
+    fun isDynamicColor(): Boolean = prefs.getBoolean("dynamic_color", true)
+
+    fun saveDynamicColor(enabled: Boolean) {
+        prefs.edit().putBoolean("dynamic_color", enabled).apply()
+    }
+
     fun isRequireHash(): Boolean = prefs.getBoolean("require_hash", false)
 
     fun saveRequireHash(required: Boolean) {
