@@ -12,8 +12,8 @@ android {
         applicationId = "org.zero42.mceliece_crypt"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 130
+        versionName = "1.3.0"
     }
 
     signingConfigs {
