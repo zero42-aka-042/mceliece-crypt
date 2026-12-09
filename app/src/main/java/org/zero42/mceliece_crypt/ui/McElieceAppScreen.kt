@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -93,7 +94,6 @@ fun McElieceAppScreen(viewModel: MainViewModel) {
                 }
             }
 
-            // Плашка в потоке интерфейса: при закрытии плавно схлопывается, и интерфейс сдвигается вверх
             AnimatedVisibility(
                 visible = state.showOpennessBanner,
                 enter = expandVertically() + fadeIn(),
@@ -204,6 +204,8 @@ fun KeepAndroidOpenBanner(
 
 @Composable
 fun SettingsTab(state: McElieceUiState, viewModel: MainViewModel) {
+    val supportsDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -229,6 +231,16 @@ fun SettingsTab(state: McElieceUiState, viewModel: MainViewModel) {
                     subtitle = "Use dark Material 3 color scheme",
                     checked = state.isDarkTheme,
                     onCheckedChange = { viewModel.setDarkTheme(it) }
+                )
+                SettingsSwitchRow(
+                    title = "Material You (Dynamic Color)",
+                    subtitle = if (supportsDynamicColor) {
+                        "Adapt app palette to system wallpaper colors"
+                    } else {
+                        "Requires Android 12 or higher (using fallback palette)"
+                    },
+                    checked = state.isDynamicColor && supportsDynamicColor,
+                    onCheckedChange = { if (supportsDynamicColor) viewModel.setDynamicColor(it) }
                 )
             }
         }
